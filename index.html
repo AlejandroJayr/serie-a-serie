@@ -2330,8 +2330,9 @@ document.addEventListener('change',function(ev){
   const files=Array.prototype.slice.call(t.files,0,6);t.value='';
   review(+t.dataset.rv,files);
 });
-const AUTH_SALT='alfayo·acceso·v1',AUTH_KEY='alfayo.acceso',AUTH_USERS={'alejandro':'0d93c924f3c5d07106a93f7de8b66c86cfa064011986d2000607f5773d948f02'};
-async function authHash(u,p){const b=new TextEncoder().encode(AUTH_SALT+'|'+u+'|'+p),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
+const AUTH_SALT='alfayo·acceso·v1',AUTH_KEY='alfayo.acceso',AUTH_USERS={'alejandro':'2084cf3cce7815381f04a136a174b895611c3ef3e4ab9b04ec870a6b20a9ad28'};
+function authNorm(x){return String(x||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'');}
+async function authHash(u,p){const b=new TextEncoder().encode(AUTH_SALT+'|'+u+'|'+authNorm(p)),d=await crypto.subtle.digest('SHA-256',b);return Array.from(new Uint8Array(d)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
 function authOK(){if(!(window.crypto&&crypto.subtle))return true;try{const a=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');return !!(a&&AUTH_USERS[a.u]&&AUTH_USERS[a.u]===a.h);}catch(e){return false;}}
 function authUser(){try{return (JSON.parse(localStorage.getItem(AUTH_KEY)||'null')||{}).u||'';}catch(e){return '';}}
 function loginView(msg){
@@ -2339,14 +2340,15 @@ function loginView(msg){
   app.innerHTML='<header style="padding-top:40px">'+brand()+'<h1 style="margin-top:18px">Acceso privado</h1><p class="mute" style="margin-top:6px">ALFAYO está en pruebas. Entra con el usuario y la contraseña que te dieron.</p></header>'+
   '<section class="card"><form id="lgf" autocomplete="on" style="display:flex;flex-direction:column;gap:12px">'+
   '<label class="small" for="lgu"><b>Usuario</b></label><input id="lgu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required style="min-height:48px;font-size:17px;padding:0 12px;border-radius:12px;border:1px solid var(--line,#ccc)">'+
-  '<label class="small" for="lgp"><b>Contraseña</b></label><input id="lgp" name="password" type="password" autocomplete="current-password" required style="min-height:48px;font-size:17px;padding:0 12px;border-radius:12px;border:1px solid var(--line,#ccc)">'+
-  (msg?'<p class="note" role="alert">'+msg+'</p>':'')+
+  '<label class="small" for="lgp"><b>Contraseña</b></label><input id="lgp" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required style="min-height:48px;font-size:17px;padding:0 12px;border-radius:12px;border:1px solid var(--line,#ccc)">'+
+  '<label class="small" style="display:flex;gap:8px;align-items:center;min-height:32px"><input type="checkbox" id="lgs" style="width:20px;height:20px"> Mostrar contraseña</label>'+(msg?'<p class="note" role="alert">'+msg+'</p>':'')+
   '<button class="btn" type="submit">Entrar</button></form><p class="small mute" style="margin-top:12px">¿No tienes acceso? Pídeselo a quien te compartió la app.</p></section>';
   document.getElementById('lgf').addEventListener('submit',async function(ev){ev.preventDefault();
-    const u=document.getElementById('lgu').value.trim().toLowerCase(),p=document.getElementById('lgp').value;
+    const u=authNorm(document.getElementById('lgu').value),p=document.getElementById('lgp').value;
     let h='';try{h=await authHash(u,p);}catch(e){}
     if(AUTH_USERS[u]&&AUTH_USERS[u]===h){try{localStorage.setItem(AUTH_KEY,JSON.stringify({u:u,h:h,t:Date.now()}));}catch(e){}load();render();window.scrollTo(0,0);}
-    else loginView('Usuario o contraseña incorrectos.');});
+    else loginView('Usuario o contraseña incorrectos. Revisa que el usuario sea exactamente el que te dieron; en la contraseña no importan mayúsculas, espacios ni guiones.');});
+  document.getElementById('lgs').addEventListener('change',function(){document.getElementById('lgp').type=this.checked?'text':'password';});
   setTimeout(function(){const x=document.getElementById(msg?'lgp':'lgu');x&&x.focus();},50);
 }
 if(authOK()){load();render();}else loginView();
