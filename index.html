@@ -988,7 +988,7 @@ function finish(){
     adj.push({n:e.n,msg:out.msg,plat:!out.adv&&plateau(hist)});
   });
   const logIt=D.items.map(function(it){return {ex:it.ex,fb:fbOf(it)||it.fb,note:(it.note||'').trim()||undefined,sets:it.sets.filter(function(s){return s.done;}).map(function(s){return s.rir!=null?{w:parseFloat(s.w)||0,r:parseInt(s.r,10)||0,rir:s.rir}:{w:parseFloat(s.w)||0,r:parseInt(s.r,10)||0};})};});
-  S.log.push({t:Date.now(),day:D.day,name:S.plan.days[D.day].name,ready:D.ready,items:logIt,prs:prs.length,dur:(dur>=5&&dur<=300)?dur:null});
+  S.log.push({t:Date.now(),day:D.day,name:S.plan.days[D.day].name,ready:D.ready,items:logIt,prs:prs.length,dur:(dur>=5&&dur<=300)?dur:null,cardio:D.cardio?S.plan.days[D.day].cardio:0});
   const cy=cycl();if(cy.indexOf(D.day)<0)cy.push(D.day);
   if(cy.length>=S.plan.days.length)S.cyc=[];
   S.next=nextIdx();S.draft=null;S.prc=(S.prc||0)+prs.length;
@@ -1567,6 +1567,7 @@ function vSesion(){
     const dfb=!it.fb&&fbOf(it);h+='<span class="label">¿Cómo se sintió el ejercicio?'+(dfb?' <span class="mute" style="text-transform:none;letter-spacing:0">· según tus series: '+FB.filter(function(f){return f[0]===dfb;})[0][1]+'</span>':'')+'</span><div class="chips">'+FB.map(function(f){return '<button class="chip" data-act="fb" data-i="'+i+'" data-v="'+f[0]+'" aria-pressed="'+(it.fb===f[0])+'">'+f[1]+'</button>';}).join('')+'</div></section>';
   });
   h+=(UI.add&&UI.add.k==='draft')?addPicker('draft',D.day):'<button class="btn ghost addbtn" data-act="addopen" data-k="draft" data-d="'+D.day+'">＋ Agregar ejercicio</button>';
+  h+=cardioCard(D);
   const any=D.items.some(function(it){return it.sets.some(function(s){return s.done;});});
   h+='<button class="btn" data-act="finish"'+(any?'':' disabled')+'>Terminar sesión</button>';
   if(!any)h+='<p class="small mute" style="text-align:center">Marca al menos una serie como hecha. Si dejas vacío el campo de repeticiones, se toma la meta.</p>';
@@ -1695,7 +1696,7 @@ function vPlan(){
   let h='<header><h1>Tu plan</h1><p class="mute" style="margin-top:6px">'+GOALS[p.objetivo].n+' · '+SPLS[p.split||'auto']+' · '+p.dias+' días · '+p.min+' min · '+EQUIPOS[p.equipo][0]+'</p></header>';
   h+='<div class="dsel" role="tablist" aria-label="Día de la rutina">'+S.plan.days.map(function(x,i){return '<button role="tab" data-act="pday" data-i="'+i+'" aria-selected="'+(i===di)+'"><b>Día '+L[i]+'</b></button>';}).join('')+'</div>';
   if(p.equipo==='gym')h+=gymCard();
-  h+='<section class="card planhd"><h2>'+esc(d.name)+'</h2><p class="mute">'+d.slots.length+' ejercicios · '+p.min+' min</p><p class="small" style="margin-top:4px">'+(p.objetivo==='fuerza'?'<b>Cómo progresas (fuerza):</b> primero sube el peso. Si completas las reps con al menos 1 de margen, la próxima vez pones más peso y vuelves a las reps bajas.':'<b>Cómo progresas ('+(p.objetivo==='musculo'?'músculo':p.objetivo==='grasa'?'definición':'salud')+'):</b> primero sube las repeticiones hasta el tope del rango en todas las series; entonces subes el peso y vuelves al inicio del rango.')+'</p></section><section class="plain">';
+  h+='<section class="card planhd"><h2>'+esc(d.name)+'</h2><p class="mute">'+d.slots.length+' ejercicios · '+p.min+' min'+(d.cardio?' + '+d.cardio+' min de cardio':'')+'</p>'+(S.plan.basis?'<p class="small">🧬 Ajustada a tu estudio de composición del '+dfmt(S.plan.basis.t)+'.</p>':'')+'<p class="small" style="margin-top:4px">'+(p.objetivo==='fuerza'?'<b>Cómo progresas (fuerza):</b> primero sube el peso. Si completas las reps con al menos 1 de margen, la próxima vez pones más peso y vuelves a las reps bajas.':'<b>Cómo progresas ('+(p.objetivo==='musculo'?'músculo':p.objetivo==='grasa'?'definición':'salud')+'):</b> primero sube las repeticiones hasta el tope del rango en todas las series; entonces subes el peso y vuelves al inicio del rango.')+'</p></section><section class="plain">';
   d.slots.forEach(function(s,si){
     const e=X[s.ex];
     h+='<div class="slot card2"><div class="ex-row" style="flex-direction:column;align-items:stretch"><div class="pr2"><div class="ph lg">'+thumb(s.ex)+'</div><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:17px">'+e.n+'</span><span class="small mute">'+lineFor(s)+'</span>'+nextTag(s.ex)+gearLine(e)+'</div></div><div class="row acts" style="flex-wrap:nowrap;gap:6px"><button class="btn ghost sm" data-act="cue" data-ex="'+s.ex+'" aria-pressed="'+(UI.cue[s.ex]===true)+'">Técnica</button><button class="btn ghost sm" data-act="swapplan" data-d="'+di+'" data-s="'+si+'" aria-label="Cambiar ejercicio">'+IC.swap+' Cambiar</button>'+arrowBtn('mvplan',-1,'data-d="'+di+'" data-s="'+si+'"',si===0)+arrowBtn('mvplan',1,'data-d="'+di+'" data-s="'+si+'"',si===d.slots.length-1)+'</div></div>'+(UI.sw&&UI.sw.k==='plan'&&UI.sw.d===di&&UI.sw.s===si?swapPicker('plan',di,si,s.ex):'')+(UI.cue[s.ex]===true?guideBox(e):'')+'</div>';
@@ -1739,7 +1740,7 @@ function blockCard(full){
   h+='<div class="blkbar" role="img" aria-label="Avance del bloque '+pct+'%">'+b.P.map(function(x){const w=(x.b-x.a+1)/b.W*100;return '<span class="seg'+(x===b.ph?' cur':'')+'" style="width:'+w+'%"><i style="width:'+Math.max(0,Math.min(100,(Math.min(b.el/604800000,b.W)-(x.a-1))/(x.b-x.a+1)*100))+'%"></i></span>';}).join('')+'</div>';
   h+='<div class="blkl">'+b.P.map(function(x){return '<span'+(x===b.ph?' class="cur"':'')+'>'+x.i+' '+x.n+'</span>';}).join('')+'</div>';
   if(b.done){
-    h+='<p class="note">🎉 <b>Terminaste tu bloque.</b> Ya es momento de cambiar de rutina para que tu cuerpo siga respondiendo. Te armo una nueva con ejercicios distintos y conservas tus pesos e historial.</p><button class="btn" data-act="newblk">Generar mi siguiente rutina</button>';
+    h+='<p class="note">🎉 <b>Terminaste tu bloque.</b> Ya es momento de cambiar de rutina para que tu cuerpo siga respondiendo. Te armo una nueva con ejercicios distintos y conservas tus pesos e historial.'+(function(){const IL=(S.ib||[]).slice(-1)[0];return IL&&Date.now()-IL.t<=45*86400000?' La ajusto con tu estudio de composición del '+dfmt(IL.t)+'.':' 🧬 Antes, si puedes, hazte tu estudio InBody y regístralo en Cuerpo: así la ajusto a tu composición.';})()+'</p><button class="btn" data-act="newblk">Generar mi siguiente rutina</button>';
   }else{
     h+='<p style="margin:10px 0 4px">'+b.ph.d+'</p>';
     h+='<p class="small"><b>'+(b.nextPh?'Siguiente fase: '+b.nextPh.i+' '+b.nextPh.n+' en la semana '+b.nextPh.a+'.':'Última semana.')+'</b> Cambio de rutina en '+(dLeft>=14?Math.round(dLeft/7)+' semanas':dLeft+' día'+(dLeft===1?'':'s'))+'.</p>';
@@ -1966,6 +1967,7 @@ function ibCard(){
       h+='<p class="small mute">Mantener el músculo mientras bajas grasa ya es un buen resultado. Mídete siempre a la misma hora, en ayunas y sin haber entrenado.</p>';
     }
     if(I.length>2){const sp=function(k,t){const pts=I.filter(function(e){return e[k]!=null;}).map(function(e){return {sc:e[k]};});return pts.length>1?'<div class="row between" style="align-items:center"><span class="small mute">'+t+'</span>'+spark(pts)+'</div>':'';};h+=sp('mme','Músculo')+sp('fm','Grasa')+sp('w','Peso');}
+    h+=compCard();
     const nd=L.t+30*86400000;
     h+='<p class="small" style="margin-top:8px">📅 Próxima medición: <b>'+dfmt(nd)+'</b>'+(Date.now()>nd?' · <b>ya te toca</b>':'')+'</p>';
   }
@@ -2004,6 +2006,54 @@ function ibFromHash(){
     if(f.d){f.date=f.d;delete f.d;}if(f.sex){S.sex=f.sex==='m'?'m':'h';delete f.sex;}
     UI.ibf=f;UI.tab='cuerpo';history.replaceState(null,'',location.pathname+location.search);
   }catch(e){}
+}
+function compRec(e){
+  if(!e)return null;const pg=ibPgc(e),m=ibSex()==='m',p=S.profile||{},hi=m?28:20,vhi=m?36:30,lo=m?18:10;
+  const mmeR=e.mme&&e.w?e.mme/e.w*100:null,mmeLow=mmeR!=null&&mmeR<(m?32:40);
+  const r={obj:p.objetivo,cardio:0,restAdj:0,setAdj:0,why:[],t:e.t};
+  if(pg!=null&&pg>hi){
+    r.obj=mmeLow?'musculo':(pg>vhi&&p.objetivo!=='fuerza'?'grasa':'musculo');
+    r.cardio=(e.visc>=10||pg>vhi)?25:20;r.restAdj=r.obj==='grasa'?0:-15;
+    r.why.push('Tu grasa está en '+n1(pg)+'% (alta): agrego <b>'+r.cardio+' min de cardio suave</b> al final de cada sesión'+(r.restAdj?' y acorto 15 s los descansos para gastar más energía':'')+'.');
+    r.why.push(r.obj==='grasa'?'Objetivo: <b>Perder grasa y marcar</b> (más repeticiones, descansos cortos).':'Objetivo: <b>Ganar músculo</b> con déficit de calorías (recomposición): mantener cargas pesadas es lo que protege tu músculo mientras bajas grasa.');
+    if(e.visc>=10)r.why.push('Tu grasa visceral está en nivel '+e.visc+': el cardio constante es la mejor herramienta para bajarla.');
+  }else if(pg!=null&&pg<lo+2||mmeLow){
+    r.obj=p.objetivo==='fuerza'?'fuerza':'musculo';r.setAdj=1;
+    r.why.push(mmeLow?'Tu músculo está por debajo de lo ideal para tu peso: subo <b>1 serie</b> en los ejercicios principales para darle más volumen.':'Tu grasa es baja: es buen momento para construir. Subo <b>1 serie</b> en los ejercicios principales.');
+  }else{
+    r.why.push('Tu composición está en rango saludable: mantengo tu objetivo actual y solo actualizo la base de tu bloque.');
+    if(pg!=null&&pg>hi-4){r.cardio=15;r.why.push('Agrego 15 min de cardio suave para mantener tu grasa a raya.');}
+  }
+  if(e.lra&&e.lla&&e.lrl&&e.lll){const da=Math.abs(e.lra-e.lla)/Math.max(e.lra,e.lla)*100,dl=Math.abs(e.lrl-e.lll)/Math.max(e.lrl,e.lll)*100;
+    if(da>5||dl>5){r.uni=1;r.why.push('Hay diferencia entre tus lados ('+n1(Math.max(da,dl))+'%): en los ejercicios a una mano o pierna empieza con tu lado más débil.');}}
+  if(r.obj!==p.objetivo)r.why.unshift('Cambio tu objetivo de <b>'+GOALS[p.objetivo].n+'</b> a <b>'+GOALS[r.obj].n+'</b>.');
+  return r;
+}
+function applyComp(r,newBlock){
+  if(!r)return;
+  S.profile.objetivo=r.obj;S.profile.comp={cardio:r.cardio,restAdj:r.restAdj,setAdj:r.setAdj,uni:r.uni||0,t:r.t};
+  const old=S.plan;S.plan=genPlan(S.profile);
+  // conservar cambios manuales de ejercicios si se mantiene el bloque
+  if(!newBlock&&old&&old.days.length===S.plan.days.length)S.plan.days.forEach(function(d,i){d.slots.forEach(function(sl,j){const o=old.days[i].slots[j];if(o&&o.p===sl.p)sl.ex=o.ex;});d.name=old.days[i].name;});
+  compMods(S.plan);
+  if(old&&old.t0&&!newBlock)S.plan.t0=old.t0;else{if(old&&old.t0)(S.blocks=S.blocks||[]).push({t0:old.t0,t1:Date.now()});S.plan.t0=Date.now();}
+  S.plan.basis={t:r.t,obj:r.obj};S.next=0;S.cyc=[];S.draft=null;UI.pick=null;
+}
+function compMods(pl){const c=(S.profile&&S.profile.comp)||{};if(!pl)return;
+  pl.days.forEach(function(d){d.slots.forEach(function(sl,k){if(c.restAdj)sl.rest=Math.max(45,(sl.rest||90)+c.restAdj);if(c.setAdj&&!X[sl.ex].iso&&k<3)sl.sets=Math.min(6,sl.sets+c.setAdj);});d.cardio=c.cardio||0;});}
+function compCard(){
+  const I=S.ib||[],L=I[I.length-1];if(!L)return '';
+  const r=compRec(L),b=S.plan&&S.plan.basis,applied=b&&b.t===L.t;
+  let h='<div class="cmpc"><span class="label" style="display:block;margin-top:12px">⚙️ Tu entrenamiento según este estudio</span>';
+  if(applied){h+='<p class="small">✅ Tu rutina ya está ajustada a este estudio ('+dfmt(L.t)+'). El siguiente reajuste será con tu estudio de dentro de 3 meses, al terminar tu bloque.</p>';return h+'</div>';}
+  h+='<ul class="estl">'+r.why.map(function(w){return '<li>'+w+'</li>';}).join('')+'</ul>';
+  if(UI.cmpAsk){h+='<p class="small">¿Cómo lo aplico?</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="cmpgo" data-v="keep">Ajustar mi rutina actual</button><button class="btn ghost" data-act="cmpgo" data-v="new">Empezar bloque nuevo</button><button class="btn ghost sm" data-act="cmpask">Cancelar</button></div><p class="small mute">"Ajustar" conserva tus ejercicios y la semana en que vas. "Bloque nuevo" arma ejercicios distintos y reinicia las 12 semanas. Tus pesos e historial se conservan siempre.</p>';}
+  else h+='<button class="btn" data-act="cmpask">Ajustar mi entrenamiento</button>';
+  return h+'</div>';
+}
+function cardioCard(D){
+  const c=S.plan.days[D.day].cardio;if(!c)return '';
+  return '<section class="card cardio"><div class="row between"><span class="label">🏃 Cardio final</span><span class="small mute">Según tu composición corporal</span></div><p><b>'+c+' min</b> en caminadora inclinada, bici o elíptica a ritmo suave: puedes hablar pero no cantar (zona 2, ~60–70% de tu frecuencia máxima).</p><button class="chip" style="min-height:44px" data-act="cdone" aria-pressed="'+(!!D.cardio)+'">'+(D.cardio?'✅ Cardio hecho':'Marcar cardio como hecho')+'</button></section>';
 }
 function vCuerpo(){
   const B=S.body||(S.body=[]);
@@ -2415,12 +2465,15 @@ document.addEventListener('click',function(ev){
   if(a==='gall'){S.gym={};Object.keys(MACH).forEach(function(k){S.gym[k]=true;});GYM=S.gym;save();render();return;}
   if(a==='gnone'){S.gym=null;GYM=null;save();render();return;}
   if(a==='logout'){try{localStorage.removeItem(AUTH_KEY);}catch(e){}loginView();window.scrollTo(0,0);return;}
+  if(a==='cmpask'){UI.cmpAsk=!UI.cmpAsk;render();return;}
+  if(a==='cmpgo'){const IL=(S.ib||[]).slice(-1)[0];if(d.v==='new')S.profile.rot=(S.profile.rot||0)+1;applyComp(compRec(IL),d.v==='new');UI.cmpAsk=false;UI.tab='plan';UI.toast='Listo: tu rutina se ajustó a tu composición corporal.';save();render();window.scrollTo(0,0);return;}
+  if(a==='cdone'){S.draft.cardio=!S.draft.cardio;save();render();return;}
   if(a==='ibopen'){UI.ibf=UI.ibf?null:{date:todayISO()};UI.ibmsg='';render();return;}
   if(a==='ibsex'){S.sex=d.v;save();render();return;}
   if(a==='ibsave'){ibSave();return;}
   if(a==='ibdel'){const t=+d.t;if(UI.ibDel===t){S.ib=(S.ib||[]).filter(function(x){return x.t!==t;});S.body=(S.body||[]).filter(function(x){return !(x.src==='ib'&&x.t===t);});UI.ibDel=null;save();}else UI.ibDel=t;render();return;}
-  if(a==='newblk'){S.profile.rot=(S.profile.rot||0)+1;if(S.plan)(S.blocks=S.blocks||[]).push({t0:S.plan.t0,t1:Date.now(),n:S.log.filter(function(l){return l.t>=S.plan.t0;}).length});S.plan=genPlan(S.profile);S.plan.t0=Date.now();S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.tab='plan';UI.toast='Rutina nueva lista. Tus pesos e historial se conservan.';save();render();window.scrollTo(0,0);return;}
-  if(a==='gregen'){S.plan=genPlan(S.profile);S.plan.t0=Date.now();S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.gymOpen=false;save();render();window.scrollTo(0,0);return;}
+  if(a==='newblk'){const IL=(S.ib||[]).slice(-1)[0];if(IL&&Date.now()-IL.t<=45*86400000&&!(S.plan.basis&&S.plan.basis.t===IL.t)){S.profile.rot=(S.profile.rot||0)+1;applyComp(compRec(IL),true);UI.tab='plan';UI.toast='Rutina nueva ajustada a tu composición corporal.';save();render();window.scrollTo(0,0);return;}S.profile.rot=(S.profile.rot||0)+1;if(S.plan)(S.blocks=S.blocks||[]).push({t0:S.plan.t0,t1:Date.now(),n:S.log.filter(function(l){return l.t>=S.plan.t0;}).length});S.plan=genPlan(S.profile);compMods(S.plan);S.plan.t0=Date.now();S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.tab='plan';UI.toast='Rutina nueva lista. Tus pesos e historial se conservan.';save();render();window.scrollTo(0,0);return;}
+  if(a==='gregen'){S.plan=genPlan(S.profile);compMods(S.plan);S.plan.t0=Date.now();S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.gymOpen=false;save();render();window.scrollTo(0,0);return;}
   if(a==='bfsave'){saveBody();return;}
   if(a==='bfopen'){UI.bfOpen=!UI.bfOpen;render();return;}
   if(a==='mu'){UI.bf.mu=d.v;render();return;}
