@@ -258,6 +258,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .blkl{display:flex;gap:4px;font-size:11.5px;color:var(--mute);margin-top:6px;flex-wrap:wrap}.blkl span{flex:1 1 auto}.blkl .cur{color:var(--ink);font-weight:700}
 .evr{display:flex;flex-direction:column;gap:5px;margin:10px 0}.evb{height:8px;border-radius:99px;background:var(--chip);overflow:hidden}.evb i{display:block;height:100%;border-radius:99px}.evb i.ok{background:#2fb344}.evb i.mid{background:#f5a524}.evb i.lo{background:#e5484d}
 .lnk{background:none;border:0;padding:0 2px;color:var(--acc);font-weight:600;text-decoration:underline;cursor:pointer;font-size:inherit;min-height:24px}
+.ibg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}.ibs{background:var(--chip);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ibs b{font-size:20px}.ibs .pill{align-self:flex-start;font-size:11.5px;margin-top:2px}
+.ibseg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}.ibseg span{background:var(--chip);border-radius:10px;padding:6px 2px;display:flex;flex-direction:column}.ibseg small{font-size:11px;color:var(--mute)}.ibseg b{font-size:14px}
+.ibform{margin-top:12px;display:flex;flex-direction:column;gap:8px}
 .sstk{position:sticky;top:0;z-index:20;margin:-28px -16px 0;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .sstn{display:block;font:800 19px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.selx{font:800 30px/1 var(--disp);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 #app[data-v="resumen"]>section.card:nth-of-type(1){background:var(--mint)}
@@ -1278,6 +1281,7 @@ function vHoy(){
   {const bi=blockInfo();if(bi&&bi.done)h+=blockCard(false);}
   h+='<section class="card wkc"><div class="row between" style="flex-wrap:nowrap"><div><h3>Esta semana</h3><p class="small mute">'+done+' de '+goalW+' sesiones</p></div><div class="wk" aria-hidden="true">'+Array.from({length:goalW},function(_,i){return '<i class="'+(i<done?'on':'')+'"></i>';}).join('')+'</div><div class="ring" style="--p:'+pct+'" role="img" aria-label="'+pct+'% de la meta semanal"><b>'+pct+'%</b></div></div>';
   h+=weekStrip();
+  {const I=S.ib||[];if(I.length&&Date.now()-I[I.length-1].t>28*86400000)h+='<p class="small" style="margin-top:8px">🧬 Ya pasó un mes de tu último estudio de composición. <button class="lnk" data-act="tab" data-v="cuerpo">Registrar el nuevo</button></p>';}
   {const bi=blockInfo();if(bi&&!bi.done)h+='<p class="small" style="margin-top:8px">📅 Llevas <b>'+durTxt(bi.el)+'</b> con esta rutina · '+bi.ph.i+' '+bi.ph.n+' (semana '+Math.min(bi.wk,bi.W)+' de '+bi.W+'). <button class="lnk" data-act="tab" data-v="progreso">Ver avance</button></p>';}
   if(last)h+='<p class="small mute">Última: '+esc(last.name)+', '+dfmt(last.t)+(last.dur?' · '+fm(last.dur):'')+'.</p>';
   else h+='<p class="small mute">Tu primera sesión sirve para calibrar los pesos de cada ejercicio.</p>';
@@ -1891,12 +1895,123 @@ function photoSlot(k,lab){
   const d=UI.bf.ph[k];
   return '<label class="btn ghost sm" style="flex:1 1 90px;min-height:'+(d?'0':'44px')+';padding:6px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;cursor:pointer">'+(d?'<img src="'+d+'" alt="Foto '+lab+'" style="width:100%;max-width:90px;border-radius:8px;display:block">':'')+'<span>'+(d?'Cambiar ':'+ ')+lab+'</span><input type="file" accept="image/*" hidden data-ph="'+k+'"></label>';
 }
+const IBF=[
+ ['g','Principal',[['w','Peso','kg'],['mme','Músculo esquelético (MME)','kg'],['fm','Masa grasa','kg'],['pgc','Grasa corporal (PGC)','%'],['visc','Grasa visceral','nivel'],['score','Puntuación InBody','/100']]],
+ ['g','Metabolismo y agua',[['tmb','Tasa metabólica basal','kcal'],['kcal','Ingesta recomendada','kcal'],['ecw','AEC/ACT','0.xxx'],['whr','Cintura-cadera','0.xx'],['ideal','Peso ideal','kg'],['armc','Circunferencia del brazo','cm']]],
+ ['g','Masa magra por segmento',[['lra','Brazo derecho','kg'],['lla','Brazo izquierdo','kg'],['ltr','Tronco','kg'],['lrl','Pierna derecha','kg'],['lll','Pierna izquierda','kg']]],
+ ['g','Grasa por segmento (opcional)',[['fra','Brazo derecho','kg'],['fla','Brazo izquierdo','kg'],['ftr','Tronco','kg'],['frl','Pierna derecha','kg'],['fll','Pierna izquierda','kg']]]];
+const IBK=[].concat.apply([],IBF.map(function(g){return g[2].map(function(f){return f[0];});}));
+function ibSex(){return S.sex||'h';}
+function ibLean(e){return (e.w&&e.fm)?e.w-e.fm:null;}
+function ibPgc(e){return e.pgc||(e.w&&e.fm?e.fm/e.w*100:null);}
+function ibStat(k,v){const m=ibSex()==='m';
+  if(k==='pgc'){const a=m?[18,28,33]:[10,20,25];return v<a[0]?['Bajo','mid']:v<=a[1]?['Normal','ok']:v<=a[2]?['Ligeramente alto','mid']:['Alto','lo'];}
+  if(k==='visc')return v<=9?['Normal','ok']:v<=14?['Alto','mid']:['Muy alto','lo'];
+  if(k==='ecw')return v<0.36?['Bajo','mid']:v<=0.39?['Normal','ok']:['Alto','lo'];
+  if(k==='whr'){const t=m?0.85:0.90;return v<=t?['Normal','ok']:v<=t+0.05?['Ligeramente alto','mid']:['Alto','lo'];}
+  return null;}
+function ibGoal(e){const p=ibPgc(e),ln=ibLean(e);if(p==null||ln==null)return null;const m=ibSex()==='m',tg=m?25:18;
+  if(p<=tg+1)return {k:'musculo',tg:tg,txt:'Tu grasa ya está en rango saludable: el enfoque es <b>ganar músculo</b> con un superávit pequeño de calorías.'};
+  const tw=ln/(1-tg/100),lose=e.w-tw,wk=lose/(e.w*0.007);
+  return {k:'grasa',tg:tg,tw:tw,lose:lose,wk:wk,txt:'Meta sugerida: bajar a <b>~'+tg+'% de grasa</b> conservando tu músculo. Eso es llegar a <b>~'+n1(tw)+' kg</b>, perdiendo <b>~'+n1(lose)+' kg de grasa</b>. A un ritmo sano (0.5–1% de tu peso por semana) son unas <b>'+Math.round(wk)+' semanas</b> (~'+Math.max(1,Math.round(wk/4.3))+' meses).'};}
+function ibDelta(a,b,k,good){if(a[k]==null||b[k]==null)return '';const d=b[k]-a[k];if(Math.abs(d)<0.05)return ' <span class="small mute">＝</span>';const ok=good===0?0:(d*good>0?1:-1);
+  return ' <span class="small" style="color:'+(ok>0?'var(--ok)':ok<0?'var(--bad)':'inherit')+'">'+(d>0?'▲ +':'▼ −')+n1(Math.abs(d))+'</span>';}
+function ibCard(){
+  const I=S.ib||[],L=I[I.length-1],P=I.length>1?I[I.length-2]:null;
+  let h='<section class="card ibc"><div class="row between"><span class="label">🧬 Composición corporal</span>'+(L?'<span class="small mute">'+dfmt(L.t)+'</span>':'')+'</div>';
+  if(!L){h+='<p class="mute">Si te haces un estudio InBody (o de bioimpedancia), regístralo aquí cada mes. La app te dice cuánta grasa y cuánto músculo tienes, tu meta realista y si tu entrenamiento va funcionando.</p>';}
+  else{
+    const pg=ibPgc(L),ln=ibLean(L);
+    h+='<div class="ibg">'+[['w','Peso',fw(L.w),0],['mme','Músculo (MME)',L.mme!=null?n1(L.mme)+' kg':'—',1],['fm','Masa grasa',L.fm!=null?n1(L.fm)+' kg':'—',-1],['pgc','Grasa %',pg!=null?n1(pg)+'%':'—',-1]].map(function(x){
+      const st=x[0]==='pgc'&&pg!=null?ibStat('pgc',pg):null;
+      return '<div class="ibs"><span class="small mute">'+x[1]+'</span><b>'+x[2]+'</b>'+(P?ibDelta(P,L,x[0],x[3]):'')+(st?'<span class="pill '+(st[1]==='lo'?'warn':'')+'">'+st[0]+'</span>':'')+'</div>';}).join('')+'</div>';
+    const rows=[];
+    if(L.visc!=null){const st=ibStat('visc',L.visc);rows.push(['Grasa visceral','nivel '+L.visc,st]);}
+    if(L.whr!=null)rows.push(['Cintura-cadera',L.whr.toFixed(2),ibStat('whr',L.whr)]);
+    if(L.ecw!=null)rows.push(['Agua (AEC/ACT)',L.ecw.toFixed(3),ibStat('ecw',L.ecw)]);
+    if(ln!=null)rows.push(['Masa libre de grasa',n1(ln)+' kg',null]);
+    if(L.tmb!=null)rows.push(['Metabolismo basal',Math.round(L.tmb)+' kcal',null]);
+    if(L.score!=null)rows.push(['Puntuación InBody',L.score+'/100',null]);
+    h+=rows.map(function(r){return '<div class="ex-row"><span>'+r[0]+'</span><span class="r"><b>'+r[1]+'</b>'+(r[2]?' <span class="small" style="color:var(--'+(r[2][1]==='ok'?'ok':'bad')+')">'+r[2][0]+'</span>':'')+'</span></div>';}).join('');
+    // segmental balance
+    if(L.lra&&L.lla&&L.lrl&&L.lll){
+      const da=Math.abs(L.lra-L.lla)/Math.max(L.lra,L.lla)*100,dl=Math.abs(L.lrl-L.lll)/Math.max(L.lrl,L.lll)*100;
+      h+='<span class="label" style="margin-top:10px;display:block">Equilibrio muscular</span><div class="ibseg">'+[['Brazo D',L.lra],['Brazo I',L.lla],['Tronco',L.ltr],['Pierna D',L.lrl],['Pierna I',L.lll]].filter(function(x){return x[1];}).map(function(x){return '<span><small>'+x[0]+'</small><b>'+n1(x[1])+'</b></span>';}).join('')+'</div>';
+      h+='<p class="small">'+(da<=5&&dl<=5?'✅ Tus lados derecho e izquierdo están equilibrados (diferencia de '+n1(da)+'% en brazos y '+n1(dl)+'% en piernas).':'⚠️ Hay diferencia entre lados: '+n1(da)+'% en brazos y '+n1(dl)+'% en piernas. Empieza los ejercicios a una mano o pierna con tu lado débil y haz las mismas reps con los dos.')+'</p>';
+    }
+    // goal
+    const G=ibGoal(L);
+    if(G){h+='<span class="label" style="margin-top:10px;display:block">🎯 Tu meta de composición</span><p>'+G.txt+'</p>';
+      if(L.ideal)h+='<p class="small mute">Tu estudio marca un peso ideal de '+n1(L.ideal)+' kg ('+(L.w>L.ideal?'−':'+')+n1(Math.abs(L.w-L.ideal))+' kg).</p>';}
+    // nutrition & training
+    if(G&&ln!=null){
+      const base=L.kcal||(L.tmb?L.tmb*1.5:null),prot=Math.round(ln*2.1/5)*5;
+      let nt='<span class="label" style="margin-top:10px;display:block">🍽️ Para acompañar tu entrenamiento</span><ul class="estl">';
+      if(base){const lo=Math.round((G.k==='grasa'?base-500:base+150)/50)*50,hi=Math.round((G.k==='grasa'?base-300:base+300)/50)*50;nt+='<li><b>Calorías:</b> alrededor de '+lo+'–'+hi+' kcal al día'+(G.k==='grasa'?' (un déficit moderado que cuida el músculo)':' (un superávit pequeño para construir)')+'.</li>';}
+      nt+='<li><b>Proteína:</b> unos '+prot+' g al día (≈2 g por kg de masa libre de grasa), repartidos en 3–5 comidas.</li>';
+      if(G.k==='grasa')nt+='<li><b>Cardio:</b> 2–3 veces por semana 20–30 min suave después de las pesas, o caminar 8,000–10,000 pasos al día.</li><li><b>Pesas:</b> mantén tus cargas: es la señal que le dice a tu cuerpo que conserve el músculo mientras pierdes grasa.</li>';
+      else nt+='<li><b>Pesas:</b> prioriza subir reps y peso cada semana; el músculo crece con progresión y descanso.</li>';
+      if(L.visc!=null&&L.visc>=10)nt+='<li><b>Grasa visceral alta:</b> es la que más conviene bajar; el cardio, dormir bien y reducir alcohol y azúcar ayudan mucho.</li>';
+      h+=nt+'</ul><p class="small mute">Referencias generales, no un plan médico. Para una dieta a tu medida consulta a un nutriólogo.</p>';
+    }
+    // expected vs real between measurements
+    if(P){
+      const days=Math.max(1,(L.t-P.t)/86400000),mo=days/30.4,G0=ibGoal(P);
+      h+='<span class="label" style="margin-top:10px;display:block">📈 Esperado vs. real ('+Math.round(days)+' días)</span>';
+      const lv=(S.profile&&S.profile.nivel)||1,mExp=({1:0.6,2:0.3,3:0.15})[lv]*mo;
+      if(L.fm!=null&&P.fm!=null&&G0&&G0.k==='grasa'){const exp=-(P.w*0.007*days/7),re=L.fm-P.fm,pc=re<0?Math.min(100,re/exp*100):0;
+        h+='<div class="evr"><div class="row between"><span>Grasa</span><b>'+(re>0?'+':'')+n1(re)+' kg <span class="mute" style="font-weight:400">vs '+n1(exp)+' kg</span></b></div><div class="evb"><i class="'+(pc>=80?'ok':pc>=40?'mid':'lo')+'" style="width:'+Math.max(4,pc)+'%"></i></div></div>';}
+      if(L.mme!=null&&P.mme!=null){const re=L.mme-P.mme,pc=Math.max(0,Math.min(100,re/mExp*100));
+        h+='<div class="evr"><div class="row between"><span>Músculo</span><b>'+(re>0?'+':'')+n1(re)+' kg <span class="mute" style="font-weight:400">vs +'+n1(mExp)+' kg</span></b></div><div class="evb"><i class="'+(re>=mExp*0.8?'ok':re>=0?'mid':'lo')+'" style="width:'+Math.max(4,pc)+'%"></i></div></div>';}
+      h+='<p class="small mute">Mantener el músculo mientras bajas grasa ya es un buen resultado. Mídete siempre a la misma hora, en ayunas y sin haber entrenado.</p>';
+    }
+    if(I.length>2){const sp=function(k,t){const pts=I.filter(function(e){return e[k]!=null;}).map(function(e){return {sc:e[k]};});return pts.length>1?'<div class="row between" style="align-items:center"><span class="small mute">'+t+'</span>'+spark(pts)+'</div>':'';};h+=sp('mme','Músculo')+sp('fm','Grasa')+sp('w','Peso');}
+    const nd=L.t+30*86400000;
+    h+='<p class="small" style="margin-top:8px">📅 Próxima medición: <b>'+dfmt(nd)+'</b>'+(Date.now()>nd?' · <b>ya te toca</b>':'')+'</p>';
+  }
+  h+='<button class="btn '+(L?'ghost':'')+'" data-act="ibopen">'+(UI.ibf?'Cerrar':(L?'Agregar medición del mes':'Registrar mi primer estudio'))+'</button>';
+  if(UI.ibf)h+=ibForm();
+  if(I.length){h+='<details class="wtip"><summary>Historial de estudios ('+I.length+')</summary>'+I.slice().reverse().map(function(e){return '<div class="ex-row"><span>'+dfmt(e.t)+'</span><span class="r small">'+[e.w!=null?n1(e.w)+' kg':'',e.mme!=null?'MME '+n1(e.mme):'',ibPgc(e)!=null?n1(ibPgc(e))+'%':''].filter(Boolean).join(' · ')+' <button class="btn ghost sm" data-act="ibdel" data-t="'+e.t+'">'+(UI.ibDel===e.t?'¿Seguro? Borrar':'Borrar')+'</button></span></div>';}).join('')+'</details>';}
+  return h+'</section>';
+}
+function ibForm(){
+  const f=UI.ibf;
+  let h='<div class="ibform"><span class="label">Fecha del estudio</span><label class="f"><input type="date" data-ib="date" value="'+(f.date||todayISO())+'" aria-label="Fecha del estudio"></label>';
+  h+='<span class="label">Sexo (para los rangos de referencia)</span><div class="chips">'+[['h','Hombre'],['m','Mujer']].map(function(x){return '<button class="chip" data-act="ibsex" data-v="'+x[0]+'" aria-pressed="'+(ibSex()===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
+  IBF.forEach(function(g,gi){
+    const inner='<div class="row">'+g[2].map(function(x){return '<label class="f" style="flex:1 1 140px"><input type="number" inputmode="decimal" step="any" min="0" data-ib="'+x[0]+'" value="'+(f[x[0]]!=null?f[x[0]]:'')+'" placeholder="'+x[1]+'" aria-label="'+x[1]+'"><span>'+x[2]+'</span></label>';}).join('')+'</div>';
+    h+=gi<2?'<span class="label">'+g[1]+'</span>'+inner:'<details class="wtip"'+(g[2].some(function(x){return f[x[0]]!=null&&f[x[0]]!=='';})?' open':'')+'><summary>'+g[1]+'</summary>'+inner+'</details>';});
+  h+='<p class="small mute">Copia los números tal como vienen en tu hoja. Lo que no tengas, déjalo vacío.</p>';
+  if(UI.ibmsg)h+='<p class="note">'+esc(UI.ibmsg)+'</p>';
+  return h+'<button class="btn" data-act="ibsave">Guardar estudio</button></div>';
+}
+function ibSave(){
+  const f=UI.ibf,e={t:Date.now()};
+  if(f.date){const d=new Date(f.date+'T12:00:00');if(!isNaN(d.getTime())&&d.getTime()<=Date.now()+86400000)e.t=d.getTime();}
+  IBK.forEach(function(k){const x=parseFloat(String(f[k]==null?'':f[k]).replace(',','.'));if(!isNaN(x)&&x>0)e[k]=x;});
+  if(!e.w||(!e.mme&&!e.fm&&!e.pgc)){UI.ibmsg='Pon al menos tu peso y tu músculo o tu grasa.';render();return;}
+  if(!e.fm&&e.pgc)e.fm=Math.round(e.w*e.pgc)/100;
+  S.ib=(S.ib||[]).filter(function(x){return Math.abs(x.t-e.t)>43200000;});S.ib.push(e);S.ib.sort(function(a,b){return a.t-b.t;});
+  // también al registro corporal general
+  S.body=(S.body||[]).filter(function(x){return !(x.src==='ib'&&Math.abs(x.t-e.t)<=43200000);});
+  const be={t:e.t,src:'ib',w:e.w};if(ibPgc(e)!=null)be.fat=Math.round(ibPgc(e)*10)/10;if(e.visc)be.visc=e.visc;if(e.mme){be.musc=e.mme;be.mu='kg';}if(e.armc)be.arm=e.armc;
+  S.body.push(be);S.body.sort(function(a,b){return a.t-b.t;});
+  UI.ibf=null;UI.ibmsg='';UI.toast='Estudio guardado. Tu próxima medición es en un mes.';save();render();
+}
+function ibFromHash(){
+  try{const m=/[#&]ib=([^&]+)/.exec(location.hash);if(!m||!S.profile)return;const f={};
+    decodeURIComponent(m[1]).split(',').forEach(function(kv){const p=kv.split(':');if(p.length===2)f[p[0]]=p[1];});
+    if(f.d){f.date=f.d;delete f.d;}if(f.sex){S.sex=f.sex==='m'?'m':'h';delete f.sex;}
+    UI.ibf=f;UI.tab='cuerpo';history.replaceState(null,'',location.pathname+location.search);
+  }catch(e){}
+}
 function vCuerpo(){
   const B=S.body||(S.body=[]);
   if(!UI.bf)UI.bf={ph:{},date:todayISO(),mu:(B.length&&B[B.length-1].mu)||'%'};
   const f=UI.bf,first=B[0],last=B[B.length-1],open=!B.length||UI.bfOpen;
   let h='<header><h1>Cuerpo</h1><p class="mute" style="margin-top:6px">Cómo se recuperan tus músculos, tus fotos y medidas para ver cómo cambia tu cuerpo junto con tu entrenamiento.</p></header>';
   h+=recCard('cuerpo');
+  h+=ibCard();
   if(B.length){
     h+='<section class="card"><div class="row between"><span class="label">Tu avance</span><span class="small mute">'+B.length+' registro'+(B.length>1?'s':'')+' · desde '+dfmt(first.t)+'</span></div>';
     if(B.length<2)h+='<p class="mute">Ya tienes tu punto de partida. Cuando agregues otro registro, aquí verás los cambios y el análisis.</p>';
@@ -2130,6 +2245,7 @@ document.addEventListener('input',function(ev){
   if(t.dataset&&t.dataset.sm){const l=S.log[S.log.length-1];if(l){const x=parseInt(t.value,10);l[t.dataset.sm]=(isNaN(x)||x<=0)?null:x;save();}return;}
   if(t.dataset&&t.dataset.note!=null&&S&&S.draft){const it=S.draft.items[+t.dataset.note];if(it){it.note=t.value.slice(0,300);save();}return;}
   if(t.dataset&&t.dataset.bf&&UI.bf){UI.bf[t.dataset.bf]=t.value;return;}
+  if(t.dataset&&t.dataset.ib&&UI.ibf){UI.ibf[t.dataset.ib]=t.value;return;}
   if(!t.dataset||!t.dataset.f||!S||!S.draft)return;
   let v=t.value;
   if(t.dataset.f==='w'&&v!==''){const x=parseFloat(v),uu=unitOf(S.draft.items[+t.dataset.i].ex);v=isNaN(x)?'':String(Math.round((uu==='lb'?x*KG:x)*1000)/1000);}
@@ -2299,6 +2415,10 @@ document.addEventListener('click',function(ev){
   if(a==='gall'){S.gym={};Object.keys(MACH).forEach(function(k){S.gym[k]=true;});GYM=S.gym;save();render();return;}
   if(a==='gnone'){S.gym=null;GYM=null;save();render();return;}
   if(a==='logout'){try{localStorage.removeItem(AUTH_KEY);}catch(e){}loginView();window.scrollTo(0,0);return;}
+  if(a==='ibopen'){UI.ibf=UI.ibf?null:{date:todayISO()};UI.ibmsg='';render();return;}
+  if(a==='ibsex'){S.sex=d.v;save();render();return;}
+  if(a==='ibsave'){ibSave();return;}
+  if(a==='ibdel'){const t=+d.t;if(UI.ibDel===t){S.ib=(S.ib||[]).filter(function(x){return x.t!==t;});S.body=(S.body||[]).filter(function(x){return !(x.src==='ib'&&x.t===t);});UI.ibDel=null;save();}else UI.ibDel=t;render();return;}
   if(a==='newblk'){S.profile.rot=(S.profile.rot||0)+1;if(S.plan)(S.blocks=S.blocks||[]).push({t0:S.plan.t0,t1:Date.now(),n:S.log.filter(function(l){return l.t>=S.plan.t0;}).length});S.plan=genPlan(S.profile);S.plan.t0=Date.now();S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.tab='plan';UI.toast='Rutina nueva lista. Tus pesos e historial se conservan.';save();render();window.scrollTo(0,0);return;}
   if(a==='gregen'){S.plan=genPlan(S.profile);S.plan.t0=Date.now();S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.gymOpen=false;save();render();window.scrollTo(0,0);return;}
   if(a==='bfsave'){saveBody();return;}
@@ -2356,12 +2476,12 @@ function loginView(msg){
   document.getElementById('lgf').addEventListener('submit',async function(ev){ev.preventDefault();
     const u=authNorm(document.getElementById('lgu').value),p=document.getElementById('lgp').value;
     let h='';try{h=await authHash(u,p);}catch(e){h='ERR';}
-    if(AUTH_USERS[u]&&AUTH_USERS[u]===h){try{localStorage.setItem(AUTH_KEY,JSON.stringify({u:u,h:h,t:Date.now()}));}catch(e){}load();render();window.scrollTo(0,0);}
+    if(AUTH_USERS[u]&&AUTH_USERS[u]===h){try{localStorage.setItem(AUTH_KEY,JSON.stringify({u:u,h:h,t:Date.now()}));}catch(e){}load();ibFromHash();render();window.scrollTo(0,0);}
     else loginView((h==='ERR'?'No pude revisar la contraseña en este navegador. ':'')+'Usuario o contraseña incorrectos (usuario leído: "'+esc(u)+'"). Revisa que el usuario sea exactamente el que te dieron; en la contraseña no importan mayúsculas, espacios ni guiones.');});
   document.getElementById('lgs').addEventListener('change',function(){document.getElementById('lgp').type=this.checked?'text':'password';});
   setTimeout(function(){const x=document.getElementById(msg?'lgp':'lgu');x&&x.focus();},50);
 }
-if(authOK()){load();render();}else loginView();
+if(authOK()){load();ibFromHash();render();}else loginView();
 function clk(ms){const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');}
 setInterval(function(){const e=document.getElementById('elx');if(e&&S&&S.draft)e.textContent=clk(Date.now()-S.draft.t);},1000);
 </script>
