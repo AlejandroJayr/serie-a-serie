@@ -503,7 +503,7 @@ function cmForm(){
     '<div class="mph">'+(F.ph?'<img src="'+F.ph+'" alt="">':'')+'<div style="flex:1 1 0;min-width:0"><b class="small">Foto de la máquina</b><p class="small mute">'+(F.ph?'Lista':'Opcional, para reconocerla')+'</p></div><label class="btn ghost sm" style="cursor:pointer;flex:0 0 auto;padding:0 12px">📷 '+(F.ph?'Cambiar':'Foto')+'<input type="file" accept="image/*" capture="environment" hidden data-cmph></label></div>'+
     '<button class="btn" data-act="cmsave">Guardar y usar</button></div>';
 }
-function avail(e,eq){if(eq==='gym'&&GYM&&e.mach&&!GYM[e.mach])return false;return eq==='gym'||(eq==='casa_man'&&(e.eq==='man'||e.eq==='cor'))||(eq==='casa_cero'&&e.eq==='cor');}
+function avail(e,eq){if(eq==='hotel')return e.eq==='man'||e.eq==='cor'||['poleas','press_pecho','jalon_m','prensa','ext_pierna','curl_fem','press_hombro'].indexOf(e.mach)>=0;if(eq==='gym'&&GYM&&e.mach&&!GYM[e.mach])return false;return eq==='gym'||(eq==='casa_man'&&(e.eq==='man'||e.eq==='cor'))||(eq==='casa_cero'&&e.eq==='cor');}
 function cands(p,pr){
   const ban=(typeof S!=='undefined'&&S&&S.ban)||{};
   const all0=PAT[p].map(function(id){return X[id];}).filter(function(e){return avail(e,pr.equipo);}),all1=all0.filter(function(e){return !ban[e.id];}),all=all1.length?all1:all0;
@@ -925,7 +925,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){storeO
 function $(s){return document.querySelector(s);}
 const OB_DEF={objetivo:'musculo',nivel:1,dias:3,min:45,equipo:'gym',split:'auto',unit:'kg'};
 const NIVELES={1:['Principiante','Menos de 6 meses entrenando'],2:['Intermedio','Entre 6 meses y 2 años'],3:['Avanzado','Más de 2 años de constancia']};
-const EQUIPOS={gym:['Gimnasio completo','Barras, máquinas y poleas'],casa_man:['Casa con mancuernas','Mancuernas, banda y tu peso'],casa_cero:['Casa sin equipo','Solo tu peso; bandas opcionales']};
+const EQUIPOS={gym:['Gimnasio completo','Barras, máquinas y poleas'],casa_man:['Casa con mancuernas','Mancuernas, banda y tu peso'],casa_cero:['Casa sin equipo','Solo tu peso; bandas opcionales'],hotel:['Gimnasio de hotel','Mancuernas ligeras, poleas y pocas máquinas']};
 const SPL={auto:['Recomendado para mis días','Lo elige la app según cuántos días entrenas'],full:['Cuerpo completo','Todo el cuerpo en cada sesión'],ul:['Torso y pierna','Alterna tren superior e inferior'],ppl:['Empuje, tirón y pierna','Agrupa los movimientos por tipo'],grupo:['Por grupo muscular','Un grupo principal por día: pecho, espalda, pierna…']};
 const SPLS={auto:'Plan recomendado',full:'Cuerpo completo',ul:'Torso y pierna',ppl:'Empuje, tirón y pierna',grupo:'Por grupo muscular'};
 const FB=[['sobro','Me sobró mucho'],['bien','Bien'],['limite','Al límite'],['fallo','No pude']];
@@ -1167,7 +1167,7 @@ function restState(){
   if(today.length)return {k:'hecho',l:today[today.length-1]};
   const W=wdays(),ws=wk(now),doneW=S.log.filter(function(l){return l.t>=ws;}).length;
   const isTrain=W.indexOf(dow(now))>=0,yest=trainedOn(now-86400000).length>0;
-  if(doneW>=(S.profile.dias||3))return {k:'meta'};
+  if(doneW>=((S.trip&&S.trip.dias)||S.profile.dias||3))return {k:'meta'};
   if(!isTrain&&yest)return {k:'descanso'};
   return null;
 }
@@ -1282,6 +1282,7 @@ function vHoy(){
   h+=recCard(RS?'full':'mini');
   {const bi=blockInfo();if(bi&&bi.done)h+=blockCard(false);}
   h+='<section class="card wkc"><div class="row between" style="flex-wrap:nowrap"><div><h3>Esta semana</h3><p class="small mute">'+done+' de '+goalW+' sesiones</p></div><div class="wk" aria-hidden="true">'+Array.from({length:goalW},function(_,i){return '<i class="'+(i<done?'on':'')+'"></i>';}).join('')+'</div><div class="ring" style="--p:'+pct+'" role="img" aria-label="'+pct+'% de la meta semanal"><b>'+pct+'%</b></div></div>';
+  if(S.trip)h+='<p class="note">✈️ Modo viaje: rutina de mantenimiento'+(Date.now()>S.trip.until?'. Ya pasó tu fecha de regreso. <button class="lnk" data-act="tripend">Volver a mi rutina</button>':' hasta el '+dfmt(S.trip.until)+'.')+'</p>';
   h+=weekStrip();
   {const W=cardioWeek(),mn=W.reduce(function(a,c){return a+c.min;},0);if((S.cardio||[]).length||(S.profile.comp&&S.profile.comp.cardio))h+='<p class="small" style="margin-top:8px">🏃 Cardio esta semana: <b>'+mn+' de '+cardioGoal()+' min</b>. <button class="lnk" data-act="tab" data-v="progreso">Registrar o ver</button></p>';}
   {const I=S.ib||[];if(I.length&&Date.now()-I[I.length-1].t>28*86400000)h+='<p class="small" style="margin-top:8px">🧬 Ya pasó un mes de tu último estudio de composición. <button class="lnk" data-act="tab" data-v="cuerpo">Registrar el nuevo</button></p>';}
@@ -1692,13 +1693,50 @@ async function gymPhotos(files){
   }
   render();
 }
+const TRIPEQ=[['hotel','🏨 Gimnasio de hotel','Mancuernas ligeras, poleas y pocas máquinas'],['casa_man','🧳 Solo mancuernas','O ligas/bandas'],['casa_cero','🌴 Sin equipo','Cuarto de hotel, parque o playa']];
+function tripStart(f){
+  const pr=Object.assign({},S.profile,{equipo:f.eq,dias:+f.dias,min:+f.min,split:'full'});
+  const pl=genPlan(pr);
+  pl.days.forEach(function(d){d.slots.forEach(function(sl){sl.sets=Math.max(2,sl.sets-1);sl.lo=Math.max(sl.lo,10);sl.hi=Math.max(sl.hi,20);});d.name='Viaje · '+d.name;d.cardio=(S.profile.comp&&S.profile.comp.cardio)?20:0;});
+  pl.trip=true;
+  const until=f.until?new Date(f.until+'T23:59:00').getTime():Date.now()+7*86400000;
+  S.trip={prev:S.plan,prevNext:S.next,prevCyc:S.cyc,t0:Date.now(),until:until,eq:f.eq,dias:+f.dias,min:+f.min};
+  S.plan=pl;S.next=0;S.cyc=[];S.draft=null;UI.pick=null;UI.trip=null;
+}
+function tripEnd(){
+  const T=S.trip;if(!T)return;
+  S.plan=T.prev;S.next=T.prevNext||0;S.cyc=T.prevCyc||[];
+  if(S.plan&&S.plan.t0)S.plan.t0+=Date.now()-T.t0;
+  (S.trips=S.trips||[]).push({t0:T.t0,t1:Date.now(),eq:T.eq,n:S.log.filter(function(l){return l.t>=T.t0;}).length});
+  S.trip=null;S.draft=null;UI.pick=null;
+}
+function tripCard(){
+  if(S.trip){
+    const T=S.trip,left=Math.ceil((T.until-Date.now())/86400000),done=S.log.filter(function(l){return l.t>=T.t0;}).length;
+    let h='<section class="card trip"><div class="row between"><span class="label">✈️ Modo viaje</span><span class="small mute">'+(left>0?'Regresas en '+left+' día'+(left===1?'':'s'):'Ya terminó tu viaje')+'</span></div>';
+    h+='<p>Rutina de <b>mantenimiento</b> para '+TRIPEQ.filter(function(x){return x[0]===T.eq;})[0][1].replace(/^\S+ /,'').toLowerCase()+': '+T.dias+' días por semana, '+T.min+' min. Llevas '+done+' sesión'+(done===1?'':'es')+' en el viaje.</p>';
+    h+='<p class="small mute">Con poco peso, el truco es llegar cerca del fallo: más repeticiones (hasta 20), bajar lento en 3 segundos y pausa de 1 segundo abajo. Así mantienes tu músculo.</p>';
+    h+='<button class="btn'+(left>0?' ghost':'')+'" data-act="tripend">Ya regresé: volver a mi rutina</button><p class="small mute">Tu bloque de entrenamiento se pausa mientras viajas: al regresar sigues en la misma semana.</p></section>';
+    return h;
+  }
+  if(!UI.trip)return '<button class="btn ghost addbtn" data-act="tripopen">✈️ ¿Te vas de viaje o vacaciones? Rutina de mantenimiento</button>';
+  const f=UI.trip;
+  let h='<section class="card trip"><span class="label">✈️ Rutina para tu viaje</span><p class="small">Armo una rutina temporal con lo que vas a tener. Tu rutina normal se guarda y regresas a ella cuando vuelvas.</p>';
+  h+='<span class="label">¿Dónde vas a entrenar?</span><div class="opts">'+TRIPEQ.map(function(x){return '<button class="opt" data-act="tripf" data-k="eq" data-v="'+x[0]+'" aria-pressed="'+(f.eq===x[0])+'"><b>'+x[1]+'</b><span class="small mute">'+x[2]+'</span></button>';}).join('')+'</div>';
+  h+='<span class="label">Días por semana</span><div class="chips">'+[2,3,4].map(function(n){return '<button class="chip" data-act="tripf" data-k="dias" data-v="'+n+'" aria-pressed="'+(+f.dias===n)+'">'+n+'</button>';}).join('')+'</div>';
+  h+='<span class="label">Minutos por sesión</span><div class="chips">'+[30,45,60].map(function(n){return '<button class="chip" data-act="tripf" data-k="min" data-v="'+n+'" aria-pressed="'+(+f.min===n)+'">'+n+'</button>';}).join('')+'</div>';
+  h+='<span class="label">¿Cuándo regresas?</span><label class="f"><input type="date" data-trip="until" value="'+(f.until||'')+'" aria-label="Fecha de regreso"></label>';
+  h+='<div class="row" style="gap:8px;margin-top:10px"><button class="btn" data-act="tripgo">Crear rutina de viaje</button><button class="btn ghost" data-act="tripopen">Cancelar</button></div></section>';
+  return h;
+}
 function vPlan(){
   const p=S.profile,nd=S.plan.days.length;
   if(UI.pd==null||UI.pd>=nd)UI.pd=0;
   const di=UI.pd,d=S.plan.days[di],L='ABCDEFG';
-  let h='<header><h1>Tu plan</h1><p class="mute" style="margin-top:6px">'+GOALS[p.objetivo].n+' · '+SPLS[p.split||'auto']+' · '+p.dias+' días · '+p.min+' min · '+EQUIPOS[p.equipo][0]+'</p></header>';
+  let h='<header><h1>Tu plan</h1><p class="mute" style="margin-top:6px">'+(S.trip?'Modo viaje · '+S.trip.dias+' días · '+S.trip.min+' min · '+EQUIPOS[S.trip.eq][0]:GOALS[p.objetivo].n+' · '+SPLS[p.split||'auto']+' · '+p.dias+' días · '+p.min+' min · '+EQUIPOS[p.equipo][0])+'</p></header>';
   h+='<div class="dsel" role="tablist" aria-label="Día de la rutina">'+S.plan.days.map(function(x,i){return '<button role="tab" data-act="pday" data-i="'+i+'" aria-selected="'+(i===di)+'"><b>Día '+L[i]+'</b></button>';}).join('')+'</div>';
-  if(p.equipo==='gym')h+=gymCard();
+  h+=tripCard();
+  if(p.equipo==='gym'&&!S.trip)h+=gymCard();
   h+='<section class="card planhd"><h2>'+esc(d.name)+'</h2><p class="mute">'+d.slots.length+' ejercicios · '+p.min+' min'+(d.cardio?' + '+d.cardio+' min de cardio':'')+'</p>'+(S.plan.basis?'<p class="small">🧬 Ajustada a tu estudio de composición del '+dfmt(S.plan.basis.t)+'.</p>':'')+'<p class="small" style="margin-top:4px">'+(p.objetivo==='fuerza'?'<b>Cómo progresas (fuerza):</b> primero sube el peso. Si completas las reps con al menos 1 de margen, la próxima vez pones más peso y vuelves a las reps bajas.':'<b>Cómo progresas ('+(p.objetivo==='musculo'?'músculo':p.objetivo==='grasa'?'definición':'salud')+'):</b> primero sube las repeticiones hasta el tope del rango en todas las series; entonces subes el peso y vuelves al inicio del rango.')+'</p></section><section class="plain">';
   d.slots.forEach(function(s,si){
     const e=X[s.ex];
@@ -2350,6 +2388,7 @@ document.addEventListener('input',function(ev){
   if(t.dataset&&t.dataset.bf&&UI.bf){UI.bf[t.dataset.bf]=t.value;return;}
   if(t.dataset&&t.dataset.ib&&UI.ibf){UI.ibf[t.dataset.ib]=t.value;return;}
   if(t.dataset&&t.dataset.cf){const F=t.dataset.c==='x'?UI.cfx:UI.cf;if(F)F[t.dataset.cf]=t.value;return;}
+  if(t.dataset&&t.dataset.trip&&UI.trip){UI.trip[t.dataset.trip]=t.value;return;}
   if(t.dataset&&t.dataset.age){const v=parseInt(t.value,10);if(v>=12&&v<=95&&String(v).length===String(t.value).trim().length){S.age=v;save();clearTimeout(UI.ageT);UI.ageT=setTimeout(render,600);}return;}
   if(!t.dataset||!t.dataset.f||!S||!S.draft)return;
   let v=t.value;
@@ -2522,6 +2561,10 @@ document.addEventListener('click',function(ev){
   if(a==='logout'){try{localStorage.removeItem(AUTH_KEY);}catch(e){}loginView();window.scrollTo(0,0);return;}
   if(a==='cmpask'){UI.cmpAsk=!UI.cmpAsk;render();return;}
   if(a==='cmpgo'){const IL=(S.ib||[]).slice(-1)[0];if(d.v==='new')S.profile.rot=(S.profile.rot||0)+1;applyComp(compRec(IL),d.v==='new');UI.cmpAsk=false;UI.tab='plan';UI.toast='Listo: tu rutina se ajustó a tu composición corporal.';save();render();window.scrollTo(0,0);return;}
+  if(a==='tripopen'){UI.trip=UI.trip?null:{eq:'hotel',dias:3,min:45,until:''};render();return;}
+  if(a==='tripf'){UI.trip[d.k]=d.v;render();return;}
+  if(a==='tripgo'){tripStart(UI.trip);UI.toast='Rutina de viaje lista. Tu rutina normal está guardada.';save();render();window.scrollTo(0,0);return;}
+  if(a==='tripend'){tripEnd();UI.tab='plan';UI.toast='¡Bienvenido de vuelta! Regresaste a tu rutina.';save();render();window.scrollTo(0,0);return;}
   if(a==='agego'){const i=document.querySelector('[data-age]');const v=i&&parseInt(i.value,10);if(v>=12&&v<=95){S.age=v;save();}else UI.toast='Escribe tu edad en años.';render();return;}
   if(a==='ageedit'){S.age=null;save();render();return;}
   if(a==='cfopen'){UI.cf={m:(S.cardio&&S.cardio.length?S.cardio[S.cardio.length-1].m:'cam')};render();return;}
