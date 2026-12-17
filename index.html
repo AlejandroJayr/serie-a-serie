@@ -2069,8 +2069,8 @@ function cardioForm(F,ctx,target){
   const z=fcZone(),m=CM[F.m||'cam'],wd=cardioWeeksDone(),kgw=(S.ib&&S.ib.length?S.ib[S.ib.length-1].w:null)||((S.body||[]).slice(-1)[0]||{}).w||null;
   let h='<div class="chips cmach">'+Object.keys(CM).map(function(k){return '<button class="chip" data-act="cmach" data-c="'+ctx+'" data-v="'+k+'" aria-pressed="'+((F.m||'cam')===k)+'">'+CM[k].i+' '+CM[k].n+'</button>';}).join('')+'</div>';
   h+='<div class="cguide"><p><b>Meta: '+(target||25)+' min</b> en zona 2 (quema de grasa).</p><p>'+m.g(wd)+'</p>';
-  if(z)h+='<p>❤️ Mantén tu pulso entre <b>'+z.lo+' y '+z.hi+' lpm</b>. Si pasa de '+z.hi+', baja el ritmo; si está abajo de '+z.lo+', súbele.</p>';
-  else h+='<p>❤️ Para darte tu rango de pulso ideal, dime tu edad: <label class="f" style="display:inline-flex;max-width:130px;vertical-align:middle"><input type="number" inputmode="numeric" data-age="1" placeholder="Edad" aria-label="Edad"><span>años</span></label></p>';
+  if(z)h+='<p>❤️ Mantén tu pulso entre <b>'+z.lo+' y '+z.hi+' lpm</b>. Si pasa de '+z.hi+', baja el ritmo; si está abajo de '+z.lo+', súbele. <span class="small mute">(Calculado para '+S.age+' años · <button class="lnk" data-act="ageedit">cambiar</button>)</span></p>';
+  else h+='<p>❤️ Para darte tu rango de pulso ideal, dime tu edad: <label class="f" style="display:inline-flex;max-width:130px;vertical-align:middle"><input type="number" inputmode="numeric" data-age="1" placeholder="Edad" aria-label="Edad"><span>años</span></label> <button class="btn ghost sm" data-act="agego">Calcular</button></p>';
   h+='<p class="small mute">Sin reloj: debes poder hablar en frases completas, pero no cantar.'+(m.km?' A este ritmo son unos <b>'+n1(m.km*(target||25)/60)+' km</b> en '+(target||25)+' min.':'')+(kgw?' Gasto aproximado: <b>~'+Math.round(m.met*kgw*(target||25)/60)+' kcal</b>.':'')+'</p></div>';
   const fld=function(k,l,u){return '<label class="f" style="flex:1 1 130px"><input type="number" inputmode="decimal" step="any" min="0" data-cf="'+k+'" data-c="'+ctx+'" value="'+(F[k]!=null?F[k]:'')+'" placeholder="'+l+'" aria-label="'+l+'"><span>'+u+'</span></label>';};
   h+='<span class="label">Lo que hiciste</span><div class="row">'+fld('min','Minutos','min')+fld('km',m.kmT,m.km||F.m==='eli'?'km':'pisos')+fld('hr','Pulso prom.','lpm')+fld('kcal','Calorías','kcal')+'</div>';
@@ -2350,7 +2350,7 @@ document.addEventListener('input',function(ev){
   if(t.dataset&&t.dataset.bf&&UI.bf){UI.bf[t.dataset.bf]=t.value;return;}
   if(t.dataset&&t.dataset.ib&&UI.ibf){UI.ibf[t.dataset.ib]=t.value;return;}
   if(t.dataset&&t.dataset.cf){const F=t.dataset.c==='x'?UI.cfx:UI.cf;if(F)F[t.dataset.cf]=t.value;return;}
-  if(t.dataset&&t.dataset.age){const v=parseInt(t.value,10);if(v>=12&&v<=95){S.age=v;save();}return;}
+  if(t.dataset&&t.dataset.age){const v=parseInt(t.value,10);if(v>=12&&v<=95&&String(v).length===String(t.value).trim().length){S.age=v;save();clearTimeout(UI.ageT);UI.ageT=setTimeout(render,600);}return;}
   if(!t.dataset||!t.dataset.f||!S||!S.draft)return;
   let v=t.value;
   if(t.dataset.f==='w'&&v!==''){const x=parseFloat(v),uu=unitOf(S.draft.items[+t.dataset.i].ex);v=isNaN(x)?'':String(Math.round((uu==='lb'?x*KG:x)*1000)/1000);}
@@ -2522,6 +2522,8 @@ document.addEventListener('click',function(ev){
   if(a==='logout'){try{localStorage.removeItem(AUTH_KEY);}catch(e){}loginView();window.scrollTo(0,0);return;}
   if(a==='cmpask'){UI.cmpAsk=!UI.cmpAsk;render();return;}
   if(a==='cmpgo'){const IL=(S.ib||[]).slice(-1)[0];if(d.v==='new')S.profile.rot=(S.profile.rot||0)+1;applyComp(compRec(IL),d.v==='new');UI.cmpAsk=false;UI.tab='plan';UI.toast='Listo: tu rutina se ajustó a tu composición corporal.';save();render();window.scrollTo(0,0);return;}
+  if(a==='agego'){const i=document.querySelector('[data-age]');const v=i&&parseInt(i.value,10);if(v>=12&&v<=95){S.age=v;save();}else UI.toast='Escribe tu edad en años.';render();return;}
+  if(a==='ageedit'){S.age=null;save();render();return;}
   if(a==='cfopen'){UI.cf={m:(S.cardio&&S.cardio.length?S.cardio[S.cardio.length-1].m:'cam')};render();return;}
   if(a==='cmach'){const F=d.c==='x'?UI.cfx:UI.cf;if(F)F.m=d.v;render();return;}
   if(a==='cfx'){UI.cfx=UI.cfx?null:{m:(S.cardio&&S.cardio.length?S.cardio[S.cardio.length-1].m:'ext')};render();return;}
