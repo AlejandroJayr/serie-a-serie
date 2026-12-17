@@ -261,6 +261,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .ibg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}.ibs{background:var(--chip);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ibs b{font-size:20px}.ibs .pill{align-self:flex-start;font-size:11.5px;margin-top:2px}
 .ibseg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}.ibseg span{background:var(--chip);border-radius:10px;padding:6px 2px;display:flex;flex-direction:column}.ibseg small{font-size:11px;color:var(--mute)}.ibseg b{font-size:14px}
 .ibform{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.cmach{flex-wrap:wrap;margin:6px 0}.cguide{background:var(--chip);border-radius:14px;padding:10px 12px;margin:6px 0 10px;display:flex;flex-direction:column;gap:6px}.cguide p{margin:0}
 .sstk{position:sticky;top:0;z-index:20;margin:-28px -16px 0;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .sstn{display:block;font:800 19px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.selx{font:800 30px/1 var(--disp);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 #app[data-v="resumen"]>section.card:nth-of-type(1){background:var(--mint)}
@@ -988,7 +989,7 @@ function finish(){
     adj.push({n:e.n,msg:out.msg,plat:!out.adv&&plateau(hist)});
   });
   const logIt=D.items.map(function(it){return {ex:it.ex,fb:fbOf(it)||it.fb,note:(it.note||'').trim()||undefined,sets:it.sets.filter(function(s){return s.done;}).map(function(s){return s.rir!=null?{w:parseFloat(s.w)||0,r:parseInt(s.r,10)||0,rir:s.rir}:{w:parseFloat(s.w)||0,r:parseInt(s.r,10)||0};})};});
-  S.log.push({t:Date.now(),day:D.day,name:S.plan.days[D.day].name,ready:D.ready,items:logIt,prs:prs.length,dur:(dur>=5&&dur<=300)?dur:null,cardio:D.cardio?S.plan.days[D.day].cardio:0});
+  S.log.push({t:Date.now(),day:D.day,name:S.plan.days[D.day].name,ready:D.ready,items:logIt,prs:prs.length,dur:(dur>=5&&dur<=300)?dur:null,cardio:(D.cardio&&D.cardio.min)||0});
   const cy=cycl();if(cy.indexOf(D.day)<0)cy.push(D.day);
   if(cy.length>=S.plan.days.length)S.cyc=[];
   S.next=nextIdx();S.draft=null;S.prc=(S.prc||0)+prs.length;
@@ -1195,6 +1196,7 @@ function restCard(R,nx){
   }else{
     h+='<div><span class="label">🌙 Hoy toca descanso</span><h2 class="caps">Día de recuperación</h2></div><p>Ayer entrenaste. Tu siguiente rutina es <b>'+esc(nxn)+'</b> '+when+'.</p>';
   }
+  if(S.profile.comp&&S.profile.comp.cardio)h+='<p class="note">🏃 Hoy es buen día para tu caminata: 30–45 min a paso rápido cuentan para tu meta semanal de cardio. Regístrala en Progreso.</p>';
   h+='<span class="label">Para hoy te recomiendo (opcional)</span>'+recupBox();
   h+='<button class="btn ghost" data-act="restover">Quiero entrenar de todos modos</button></section>';
   return h;
@@ -1281,6 +1283,7 @@ function vHoy(){
   {const bi=blockInfo();if(bi&&bi.done)h+=blockCard(false);}
   h+='<section class="card wkc"><div class="row between" style="flex-wrap:nowrap"><div><h3>Esta semana</h3><p class="small mute">'+done+' de '+goalW+' sesiones</p></div><div class="wk" aria-hidden="true">'+Array.from({length:goalW},function(_,i){return '<i class="'+(i<done?'on':'')+'"></i>';}).join('')+'</div><div class="ring" style="--p:'+pct+'" role="img" aria-label="'+pct+'% de la meta semanal"><b>'+pct+'%</b></div></div>';
   h+=weekStrip();
+  {const W=cardioWeek(),mn=W.reduce(function(a,c){return a+c.min;},0);if((S.cardio||[]).length||(S.profile.comp&&S.profile.comp.cardio))h+='<p class="small" style="margin-top:8px">🏃 Cardio esta semana: <b>'+mn+' de '+cardioGoal()+' min</b>. <button class="lnk" data-act="tab" data-v="progreso">Registrar o ver</button></p>';}
   {const I=S.ib||[];if(I.length&&Date.now()-I[I.length-1].t>28*86400000)h+='<p class="small" style="margin-top:8px">🧬 Ya pasó un mes de tu último estudio de composición. <button class="lnk" data-act="tab" data-v="cuerpo">Registrar el nuevo</button></p>';}
   {const bi=blockInfo();if(bi&&!bi.done)h+='<p class="small" style="margin-top:8px">📅 Llevas <b>'+durTxt(bi.el)+'</b> con esta rutina · '+bi.ph.i+' '+bi.ph.n+' (semana '+Math.min(bi.wk,bi.W)+' de '+bi.W+'). <button class="lnk" data-act="tab" data-v="progreso">Ver avance</button></p>';}
   if(last)h+='<p class="small mute">Última: '+esc(last.name)+', '+dfmt(last.t)+(last.dur?' · '+fm(last.dur):'')+'.</p>';
@@ -1761,6 +1764,7 @@ function blockCard(full){
 function vProgreso(){
   let h='<header><h1>Cada serie cuenta.</h1><p class="mute" style="margin-top:6px">Así vas esta semana</p></header>';
   h+=blockCard(true);
+  h+=cardioWeekCard(true);
   if(!S.log.length)return h+'<section class="card"><h3>Aún no hay sesiones</h3><p class="mute">Cuando termines la primera, aquí verás tus pesos, tendencias y semanas activas.</p></section>';
   const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime(),pm0=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();
   const volOf=function(l){return (l.items||[]).reduce(function(a,it){return a+(it.sets||[]).reduce(function(b,x){return b+(x.w||0)*(x.r||0);},0);},0);};
@@ -2051,9 +2055,58 @@ function compCard(){
   else h+='<button class="btn" data-act="cmpask">Ajustar mi entrenamiento</button>';
   return h+'</div>';
 }
+const CM={
+ cam:{n:'Caminadora',i:'🚶',met:6.0,g:function(w){const inc=Math.min(12,6+w);return 'Velocidad <b>5.5–6.0 km/h</b> (caminando, sin trotar) e inclinación <b>'+inc+'%</b>. Sin agarrarte de los barandales: si necesitas agarrarte, baja la inclinación.';},km:5.8,kmT:'Distancia'},
+ esc:{n:'Escaladora',i:'🪜',met:8.0,g:function(w){return 'Ritmo de <b>'+(45+Math.min(25,w*5))+'–'+(55+Math.min(25,w*5))+' escalones por minuto</b> (nivel 4–6). Es intensa: si te falta el aire, baja un nivel. Espalda recta, apoya todo el pie.';},km:0,kmT:'Pisos'},
+ bici:{n:'Bicicleta',i:'🚴',met:6.8,g:function(w){return 'Cadencia de <b>75–90 rpm</b> con una resistencia que te deje platicar. Sube 1 nivel de resistencia cada semana si tu pulso se queda abajo.';},km:22,kmT:'Distancia'},
+ eli:{n:'Elíptica',i:'🏃',met:5.5,g:function(w){return '<b>120–140 pasos por minuto</b> con resistencia media. Empuja también con los brazos.';},km:0,kmT:'Distancia'},
+ ext:{n:'Caminata afuera',i:'🌳',met:4.3,g:function(w){return 'Paso rápido: <b>~6 km/h</b> (unos 100–120 pasos por minuto). Busca subidas si hay. Además, intenta llegar a <b>8,000–10,000 pasos al día</b>.';},km:6,kmT:'Distancia'}};
+function fcZone(){const a=+S.age;if(!a||a<12||a>95)return null;const mx=Math.round(208-0.7*a);return {mx:mx,lo:Math.round(mx*.6),hi:Math.round(mx*.7)};}
+function cardioWeek(t){const ws=wk(t||Date.now());return (S.cardio||[]).filter(function(c){return c.t>=ws&&c.t<ws+7*86400000;});}
+function cardioGoal(){const c=(S.profile&&S.profile.comp&&S.profile.comp.cardio)||0,L=(S.ib||[]).slice(-1)[0];return (L&&L.visc>=10)||c>=25?200:(c?150:150);}
+function cardioWeeksDone(){let n=0;for(let k=1;k<=8;k++){const m=cardioWeek(Date.now()-k*7*86400000).reduce(function(a,c){return a+c.min;},0);if(m>=cardioGoal()*0.8)n++;else break;}return n;}
+function cardioForm(F,ctx,target){
+  const z=fcZone(),m=CM[F.m||'cam'],wd=cardioWeeksDone(),kgw=(S.ib&&S.ib.length?S.ib[S.ib.length-1].w:null)||((S.body||[]).slice(-1)[0]||{}).w||null;
+  let h='<div class="chips cmach">'+Object.keys(CM).map(function(k){return '<button class="chip" data-act="cmach" data-c="'+ctx+'" data-v="'+k+'" aria-pressed="'+((F.m||'cam')===k)+'">'+CM[k].i+' '+CM[k].n+'</button>';}).join('')+'</div>';
+  h+='<div class="cguide"><p><b>Meta: '+(target||25)+' min</b> en zona 2 (quema de grasa).</p><p>'+m.g(wd)+'</p>';
+  if(z)h+='<p>❤️ Mantén tu pulso entre <b>'+z.lo+' y '+z.hi+' lpm</b>. Si pasa de '+z.hi+', baja el ritmo; si está abajo de '+z.lo+', súbele.</p>';
+  else h+='<p>❤️ Para darte tu rango de pulso ideal, dime tu edad: <label class="f" style="display:inline-flex;max-width:130px;vertical-align:middle"><input type="number" inputmode="numeric" data-age="1" placeholder="Edad" aria-label="Edad"><span>años</span></label></p>';
+  h+='<p class="small mute">Sin reloj: debes poder hablar en frases completas, pero no cantar.'+(m.km?' A este ritmo son unos <b>'+n1(m.km*(target||25)/60)+' km</b> en '+(target||25)+' min.':'')+(kgw?' Gasto aproximado: <b>~'+Math.round(m.met*kgw*(target||25)/60)+' kcal</b>.':'')+'</p></div>';
+  const fld=function(k,l,u){return '<label class="f" style="flex:1 1 130px"><input type="number" inputmode="decimal" step="any" min="0" data-cf="'+k+'" data-c="'+ctx+'" value="'+(F[k]!=null?F[k]:'')+'" placeholder="'+l+'" aria-label="'+l+'"><span>'+u+'</span></label>';};
+  h+='<span class="label">Lo que hiciste</span><div class="row">'+fld('min','Minutos','min')+fld('km',m.kmT,m.km||F.m==='eli'?'km':'pisos')+fld('hr','Pulso prom.','lpm')+fld('kcal','Calorías','kcal')+'</div>';
+  if(F.m==='cam')h+='<div class="row">'+fld('vel','Velocidad','km/h')+fld('inc','Inclinación','%')+'</div>';
+  return h;
+}
+function cardioSave(F){
+  const n=function(k){const x=parseFloat(String(F[k]==null?'':F[k]).replace(',','.'));return isNaN(x)||x<=0?null:x;};
+  const min=n('min');if(!min)return null;
+  const kgw=(S.ib&&S.ib.length?S.ib[S.ib.length-1].w:null)||((S.body||[]).slice(-1)[0]||{}).w||null,m=CM[F.m||'cam'];
+  const c={t:Date.now(),m:F.m||'cam',min:min};['km','hr','kcal','vel','inc'].forEach(function(k){const x=n(k);if(x!=null)c[k]=x;});
+  if(!c.kcal&&kgw)c.kcalE=Math.round(m.met*kgw*min/60);
+  (S.cardio=S.cardio||[]).push(c);return c;
+}
 function cardioCard(D){
-  const c=S.plan.days[D.day].cardio;if(!c)return '';
-  return '<section class="card cardio"><div class="row between"><span class="label">🏃 Cardio final</span><span class="small mute">Según tu composición corporal</span></div><p><b>'+c+' min</b> en caminadora inclinada, bici o elíptica a ritmo suave: puedes hablar pero no cantar (zona 2, ~60–70% de tu frecuencia máxima).</p><button class="chip" style="min-height:44px" data-act="cdone" aria-pressed="'+(!!D.cardio)+'">'+(D.cardio?'✅ Cardio hecho':'Marcar cardio como hecho')+'</button></section>';
+  const c=S.plan.days[D.day].cardio;
+  if(D.cardio&&typeof D.cardio==='object'){const x=D.cardio;return '<section class="card cardio"><span class="label">🏃 Cardio</span><p>✅ '+CM[x.m].i+' '+CM[x.m].n+' · <b>'+x.min+' min</b>'+(x.km?' · '+n1(x.km)+' km':'')+(x.hr?' · '+x.hr+' lpm':'')+'</p><button class="btn ghost sm" data-act="cundo">Corregir</button></section>';}
+  if(!c&&!UI.cf)return '<button class="btn ghost addbtn" data-act="cfopen">🏃 Agregar cardio</button>';
+  const F=UI.cf||(UI.cf={m:(S.cardio&&S.cardio.length?S.cardio[S.cardio.length-1].m:'cam')});
+  return '<section class="card cardio"><div class="row between"><span class="label">🏃 Cardio final</span><span class="small mute">'+(c?'Según tu composición corporal':'Opcional')+'</span></div>'+cardioForm(F,'s',c||20)+'<button class="btn" data-act="csave" data-c="s">Guardar cardio</button></section>';
+}
+function cardioWeekCard(full){
+  const W=cardioWeek(),min=W.reduce(function(a,c){return a+c.min;},0),G=cardioGoal(),pc=Math.min(100,Math.round(min/G*100));
+  const all=S.cardio||[];if(!all.length&&!full)return '';
+  let h='<section class="card"><div class="row between"><span class="label">🏃 Cardio de la semana</span><span class="small mute">Meta '+G+' min</span></div>';
+  h+='<div class="evr"><div class="row between"><span><b>'+min+'</b> de '+G+' min</span><b>'+pc+'%</b></div><div class="evb"><i class="'+(pc>=100?'ok':pc>=50?'mid':'lo')+'" style="width:'+Math.max(3,pc)+'%"></i></div></div>';
+  if(W.length){const km=W.reduce(function(a,c){return a+(c.km||0);},0),kc=W.reduce(function(a,c){return a+(c.kcal||c.kcalE||0);},0),hr=W.filter(function(c){return c.hr;}),z=fcZone();
+    h+='<p class="small">'+W.length+' sesión'+(W.length>1?'es':'')+(km?' · '+n1(km)+' km':'')+(kc?' · ~'+Math.round(kc)+' kcal':'')+(hr.length?' · pulso promedio '+Math.round(hr.reduce(function(a,c){return a+c.hr;},0)/hr.length)+' lpm'+(z?(hr.every(function(c){return c.hr>=z.lo-3&&c.hr<=z.hi+5;})?' ✅ en zona 2':' (tu zona 2: '+z.lo+'–'+z.hi+')'):''):'')+'</p>';}
+  const wd=cardioWeeksDone();
+  if(full){
+    h+='<p class="small mute">'+(G>=200?'Para bajar grasa visceral se recomienda llegar a 200 min o más por semana de cardio moderado, sumando lo de después de pesas y caminatas en días de descanso.':'Lo recomendado son al menos 150 min por semana de cardio moderado.')+'</p>';
+    if(wd>=2)h+='<p class="small">📈 Llevas '+wd+' semanas cumpliendo: súbele un poco. En caminadora +1% de inclinación; en bici +1 nivel; o 5 min más por sesión.</p>';
+    const last=all.slice(-5).reverse();if(last.length)h+='<details class="wtip"><summary>Últimas sesiones</summary>'+last.map(function(c){return '<div class="ex-row"><span>'+dfmt(c.t)+' · '+CM[c.m].i+' '+CM[c.m].n+'</span><span class="r small">'+c.min+' min'+(c.km?' · '+n1(c.km)+' km':'')+(c.hr?' · '+c.hr+' lpm':'')+'</span></div>';}).join('')+'</details>';
+  }
+  h+=UI.cfx?'<div style="margin-top:10px">'+cardioForm(UI.cfx,'x',(S.profile.comp&&S.profile.comp.cardio)||30)+'<div class="row" style="gap:8px"><button class="btn" data-act="csave" data-c="x">Guardar</button><button class="btn ghost" data-act="cfx">Cancelar</button></div></div>':'<button class="btn ghost" data-act="cfx">＋ Registrar cardio suelto (caminata, bici…)</button>';
+  return h+'</section>';
 }
 function vCuerpo(){
   const B=S.body||(S.body=[]);
@@ -2296,6 +2349,8 @@ document.addEventListener('input',function(ev){
   if(t.dataset&&t.dataset.note!=null&&S&&S.draft){const it=S.draft.items[+t.dataset.note];if(it){it.note=t.value.slice(0,300);save();}return;}
   if(t.dataset&&t.dataset.bf&&UI.bf){UI.bf[t.dataset.bf]=t.value;return;}
   if(t.dataset&&t.dataset.ib&&UI.ibf){UI.ibf[t.dataset.ib]=t.value;return;}
+  if(t.dataset&&t.dataset.cf){const F=t.dataset.c==='x'?UI.cfx:UI.cf;if(F)F[t.dataset.cf]=t.value;return;}
+  if(t.dataset&&t.dataset.age){const v=parseInt(t.value,10);if(v>=12&&v<=95){S.age=v;save();}return;}
   if(!t.dataset||!t.dataset.f||!S||!S.draft)return;
   let v=t.value;
   if(t.dataset.f==='w'&&v!==''){const x=parseFloat(v),uu=unitOf(S.draft.items[+t.dataset.i].ex);v=isNaN(x)?'':String(Math.round((uu==='lb'?x*KG:x)*1000)/1000);}
@@ -2467,7 +2522,11 @@ document.addEventListener('click',function(ev){
   if(a==='logout'){try{localStorage.removeItem(AUTH_KEY);}catch(e){}loginView();window.scrollTo(0,0);return;}
   if(a==='cmpask'){UI.cmpAsk=!UI.cmpAsk;render();return;}
   if(a==='cmpgo'){const IL=(S.ib||[]).slice(-1)[0];if(d.v==='new')S.profile.rot=(S.profile.rot||0)+1;applyComp(compRec(IL),d.v==='new');UI.cmpAsk=false;UI.tab='plan';UI.toast='Listo: tu rutina se ajustó a tu composición corporal.';save();render();window.scrollTo(0,0);return;}
-  if(a==='cdone'){S.draft.cardio=!S.draft.cardio;save();render();return;}
+  if(a==='cfopen'){UI.cf={m:(S.cardio&&S.cardio.length?S.cardio[S.cardio.length-1].m:'cam')};render();return;}
+  if(a==='cmach'){const F=d.c==='x'?UI.cfx:UI.cf;if(F)F.m=d.v;render();return;}
+  if(a==='cfx'){UI.cfx=UI.cfx?null:{m:(S.cardio&&S.cardio.length?S.cardio[S.cardio.length-1].m:'ext')};render();return;}
+  if(a==='csave'){const F=d.c==='x'?UI.cfx:UI.cf;const c=F&&cardioSave(F);if(!c){UI.toast='Escribe al menos los minutos.';render();return;}if(d.c==='x'){UI.cfx=null;}else{S.draft.cardio=c;UI.cf=null;}UI.toast='Cardio guardado: '+c.min+' min.';save();render();return;}
+  if(a==='cundo'){const c=S.draft.cardio;S.cardio=(S.cardio||[]).filter(function(x){return x!==c&&x.t!==c.t;});UI.cf=Object.assign({},c);S.draft.cardio=null;save();render();return;}
   if(a==='ibopen'){UI.ibf=UI.ibf?null:{date:todayISO()};UI.ibmsg='';render();return;}
   if(a==='ibsex'){S.sex=d.v;save();render();return;}
   if(a==='ibsave'){ibSave();return;}
